@@ -884,37 +884,18 @@ function hideAnswerBar(){
   state.activeId = null;
 }
 
-// Finds the next country to auto-select after a correct answer: prefers an
-// unsolved country that shares a real land border and lies to the east
-// (closest one). If none, falls back to the closest unsolved country in the
-// current pool, in any direction.
+// Finds the closest still-unsolved country to fromC by straight-line
+// geographic distance (lat/lng), with no land-border or direction
+// preference. Only used for the "Mundo" (whole-world) region — see the
+// state.region === "ALL" check where this is called.
 function pickAutoNext(fromC){
-  function nearest(ids){
-    let best = null, bestD = Infinity;
-    ids.forEach(id => {
-      const cc = countriesById.get(id);
-      if(!cc) return;
-      const d = Math.hypot(cc.lng - fromC.lng, cc.lat - fromC.lat);
-      if(d < bestD){ bestD = d; best = id; }
-    });
-    return best;
-  }
-
-  const neighborIds = (ADJACENCY[fromC.id] || []).filter(id =>
-    state.poolIds.has(id) && !state.doneIds.has(id));
-  const easternNeighbors = neighborIds.filter(id => {
-    const cc = countriesById.get(id);
-    return cc && cc.lng > fromC.lng;
+  let best = null, bestD = Infinity;
+  state.pool.forEach(cc => {
+    if(cc.id === fromC.id || state.doneIds.has(cc.id)) return;
+    const d = Math.hypot(cc.lng - fromC.lng, cc.lat - fromC.lat);
+    if(d < bestD){ bestD = d; best = cc.id; }
   });
-
-  let next = nearest(easternNeighbors);
-  if(!next){
-    const remaining = state.pool
-      .filter(cc => cc.id !== fromC.id && !state.doneIds.has(cc.id))
-      .map(cc => cc.id);
-    next = nearest(remaining);
-  }
-  return next;
+  return best;
 }
 
 function checkField(input, accepted){
@@ -1036,7 +1017,7 @@ function completeCountry(c, {firstTry, revealed}={}){
       openAnswerFor(nextId, {highlight:false});
       return;
     }
-  } else if(state.gameType === "map" && !revealed){
+  } else if(state.gameType === "map" && state.region === "ALL" && !revealed){
     const nextId = pickAutoNext(c);
     if(nextId){
       focusOnCountry(nextId);
