@@ -433,16 +433,32 @@ const ADJACENCY = {"716": ["072", "242", "508", "516", "710", "894"], "894": ["0
 "use strict";
 
 // ---------- Utilities ----------
+// Words that don't help distinguish one country/capital from another —
+// Spanish/English articles, prepositions and connectors, plus "ciudad"/
+// "city" from the generic "Ciudad de X" / "City of X" pattern (Ciudad de
+// México, Ciudad del Vaticano, City of San Marino...). Stripped before
+// comparing so e.g. "El Salvador" ~ "Salvador" and "Ciudad del Vaticano" ~
+// "Vaticano" both work.
+const FILLER_WORDS = new Set([
+  "el","la","los","las","un","una","unos","unas","de","del",
+  "the","of","and","y","ciudad","city"
+]);
+
 function normalize(str){
-  return (str||"")
+  const cleaned = (str||"")
     .toString()
     .normalize("NFD").replace(/[̀-ͯ]/g,"") // strip accents
     .toLowerCase()
-    .replace(/[.,]/g,"")
-    .replace(/\bciudad de\b/g,"")
-    .replace(/\bcity of\b/g,"")
-    .replace(/\s+/g,"")
+    .replace(/[^a-z0-9]+/g," ") // punctuation/parens/hyphens -> word breaks
     .trim();
+  if(!cleaned) return "";
+  // Bag-of-words comparison: word order and filler words don't matter, so
+  // "Congo (Rep. Dem.)" also accepts "Rep Dem Congo" or "Dem Rep Congo".
+  return cleaned
+    .split(/\s+/)
+    .filter(w => w && !FILLER_WORDS.has(w))
+    .sort()
+    .join(" ");
 }
 
 function shuffle(arr){
@@ -590,7 +606,7 @@ function buildMap(){
 }
 
 zoomBehavior = d3.zoom()
-  .scaleExtent([1, 60])
+  .scaleExtent([1, 90])
   .on("zoom", (event) => {
     gRoot.attr("transform", event.transform);
     if(state.namesRevealed){
@@ -633,6 +649,13 @@ function zoomToRegion(region){
   );
 }
 
+// Countries at/under this area (km²) are treated as "micro" — Vatican City,
+// San Marino, Monaco, etc. Their projected bounding box is only a few pixels
+// wide even at high scale, so the generic 40x cap below leaves them all but
+// invisible. Parametric on purpose: any future country under this threshold
+// gets the extra-zoom treatment automatically, no per-country special case.
+const MICRO_COUNTRY_AREA_KM2 = 3000;
+
 // Pans/zooms the map so the given country is clearly framed (biased toward
 // the upper part of the screen so it stays visible above the answer bar).
 function focusOnCountry(id){
@@ -642,9 +665,18 @@ function focusOnCountry(id){
   try{ bounds = pathGen.bounds(feature); }catch(e){ return; }
   const [[x0,y0],[x1,y1]] = bounds;
   if(![x0,y0,x1,y1].every(isFinite)) return;
-  const dx = Math.max(x1-x0, 6), dy = Math.max(y1-y0, 6);
+
+  const c = countriesById.get(id);
+  const isMicro = c && typeof c.area === "number" && c.area <= MICRO_COUNTRY_AREA_KM2;
+  // Non-micro countries keep the original floor (avoids over-zooming on a
+  // near-zero bounding box caused by projection quirks); micro countries get
+  // a much smaller floor so their true (tiny) size still drives a high scale.
+  const minSpan = isMicro ? 1 : 6;
+  const maxScale = isMicro ? 90 : 40;
+
+  const dx = Math.max(x1-x0, minSpan), dy = Math.max(y1-y0, minSpan);
   const cx = (x0+x1)/2, cy = (y0+y1)/2;
-  const scale = Math.max(2, Math.min(40, 0.22 / Math.max(dx/width, dy/height)));
+  const scale = Math.max(2, Math.min(maxScale, 0.22 / Math.max(dx/width, dy/height)));
   const translate = [width/2 - scale*cx, height*0.4 - scale*cy];
   svg.transition().duration(550).call(
     zoomBehavior.transform,
@@ -886,8 +918,9 @@ function hideAnswerBar(){
 
 // Finds the closest still-unsolved country to fromC by straight-line
 // geographic distance (lat/lng), with no land-border or direction
-// preference. Only used for the "Mundo" (whole-world) region — see the
-// state.region === "ALL" check where this is called.
+// preference. Used for every region in "map" mode — state.pool is already
+// scoped to the active region/continent, so the search naturally stays
+// within it.
 function pickAutoNext(fromC){
   let best = null, bestD = Infinity;
   state.pool.forEach(cc => {
@@ -1017,7 +1050,7 @@ function completeCountry(c, {firstTry, revealed}={}){
       openAnswerFor(nextId, {highlight:false});
       return;
     }
-  } else if(state.gameType === "map" && state.region === "ALL" && !revealed){
+  } else if(state.gameType === "map" && !revealed){
     const nextId = pickAutoNext(c);
     if(nextId){
       focusOnCountry(nextId);
