@@ -59,6 +59,15 @@
   .continents button.active{background:var(--accent);color:#1a1305;border-color:var(--accent);font-weight:700;}
   .continents button:active{transform:scale(.96);}
 
+  .regionMulti{display:flex;flex-wrap:wrap;gap:6px;}
+  .regionMulti button{
+    border:1px solid rgba(255,255,255,.12);background:transparent;color:var(--text-dim);
+    padding:6px 12px;border-radius:20px;font-size:12px;cursor:pointer;white-space:nowrap;
+    transition:.15s;
+  }
+  .regionMulti button.active{background:var(--accent);color:#1a1305;border-color:var(--accent);font-weight:700;}
+  .regionMulti button:active{transform:scale(.96);}
+
   #mapWrap{position:relative;flex:1 1 auto;overflow:hidden;background:var(--ocean);touch-action:none;}
   #map{width:100%;height:100%;display:block;}
   .country{fill:var(--land);stroke:#0b1e2d;stroke-width:.9;vector-effect:non-scaling-stroke;cursor:pointer;transition:fill .12s ease;}
@@ -376,16 +385,16 @@
       </div>
 
       <div class="optionGroup">
-        <span class="glabel">Región</span>
-        <select id="startRegion">
-          <option value="ALL">🌐 Mundo — 195 países</option>
-          <option value="Americas">🌎 América</option>
-          <option value="CentralAmerica">🏝️ Centroamérica y Caribe — 20 países</option>
-          <option value="Europe">🌍 Europa</option>
-          <option value="Africa">🌍 África</option>
-          <option value="Asia">🌏 Asia</option>
-          <option value="Oceania">🌊 Oceanía</option>
-        </select>
+        <span class="glabel">Región (1 o varias — 🌐 Mundo anula el resto)</span>
+        <div class="regionMulti" id="startRegionMulti">
+          <button type="button" data-region="ALL" class="active">🌐 Mundo — 195 países</button>
+          <button type="button" data-region="Americas">🌎 América</button>
+          <button type="button" data-region="CentralAmerica">🏝️ Centroamérica y Caribe</button>
+          <button type="button" data-region="Europe">🌍 Europa</button>
+          <button type="button" data-region="Africa">🌍 África</button>
+          <button type="button" data-region="Asia">🌏 Asia</button>
+          <button type="button" data-region="Oceania">🌊 Oceanía</button>
+        </div>
       </div>
 
       <div class="optionGroup">
@@ -498,7 +507,10 @@ const REGION_LABELS = {
   Asia: "🌏 Asia",
   Oceania: "🌊 Oceanía"
 };
-function regionLabel(region){ return REGION_LABELS[region] || region; }
+function regionLabel(region){
+  if(Array.isArray(region)) return region.map(r => REGION_LABELS[r] || r).join(" + ");
+  return REGION_LABELS[region] || region;
+}
 function modeLabel(mode){ return mode === "both" ? "País y capital" : "Solo país"; }
 function gameTypeLabel(gt){ return gt === "flags" ? "Banderas" : (gt === "list" ? "Lista" : "Mapa"); }
 
@@ -576,7 +588,8 @@ function sizeMap(){
   svg.attr("width", width).attr("height", height).attr("viewBox", `0 0 ${width} ${height}`);
   projection.fitSize([width, height], geoFeatures);
   pathGen = d3.geoPath(projection);
-  gCountries.selectAll("path").attr("d", pathGen);
+  gCountries.selectAll("path")
+    .attr("d", d => OCEANIA_SEAM_IDS.has(d.id) ? seamAwarePathD(d, OCEANIA_SEAM_REF_LNG) : pathGen(d));
 }
 
 let geoFeatures;
@@ -624,14 +637,85 @@ function resetView(){
   svg.transition().duration(300).call(zoomBehavior.transform, d3.zoomIdentity);
 }
 
+// d3's Mercator projection wraps any longitude into (-180°,180°] before
+// projecting (verified: projection([190,0]) === projection([-170,0])). On
+// this flat, non-repeating map, two points that are geographically close
+// but fall on opposite sides of that seam (e.g. Fiji at +178° and its own
+// outlying islands at -179°, or Tonga at -175° sitting right next to Fiji
+// and Kiribati east of the seam) land at opposite screen edges instead of
+// next to each other. worldWidthPx()/unwrapX() let us treat such a cluster
+// as contiguous: shift a projected x by whole multiples of one map-width
+// so it lands within half a map-width of a chosen reference x — i.e. "as
+// if" the map wrapped seamlessly around that reference point.
+function worldWidthPx(){
+  return projection([180, 0])[0] - projection([-180, 0])[0];
+}
+function unwrapX(x, refX, pxPer360){
+  if(!pxPer360) return x;
+  let out = x;
+  while(out - refX > pxPer360 / 2) out -= pxPer360;
+  while(out - refX < -pxPer360 / 2) out += pxPer360;
+  return out;
+}
+
+// Fiji, Kiribati and New Zealand have real territory (or a construction
+// artifact) right on the antimeridian, and Tonga/Samoa sit just west of it
+// — geographically right next to the rest of Oceania, but on a raw ±180°
+// world map that renders at the far LEFT edge, detached from Australia/
+// Fiji/etc. at the far RIGHT edge. Editing their stored coordinates can't
+// fix this: the shared projection always normalizes longitude into
+// (-180°,180°] before projecting (verified: projection([190,0]) ===
+// projection([-170,0])), so any raw value we store still lands at the same
+// pixel. These are instead drawn with a hand-built path string — see
+// seamAwarePathD() — so the whole group renders as one contiguous cluster
+// on the right, which is also what keeps focusOnCountry()/zoomToRegion()
+// well-behaved for them (fixed separately below).
+const OCEANIA_SEAM_IDS = new Set(["242", "296", "554", "776", "882"]); // Fiji, Kiribati, NZ, Tonga, Samoa
+const OCEANIA_SEAM_REF_LNG = 170; // just west of Fiji/NZ — anchors the whole cluster to the right side
+
+// Builds an SVG path "d" string for a feature with every ring point's x
+// nudged by whole map-widths (unwrapX) relative to refLng, instead of
+// letting the projection's automatic wrap split the shape across the map.
+function seamAwarePathD(feature, refLng){
+  const pxPer360 = worldWidthPx();
+  const refX = projection([refLng, 0])[0];
+  const polys = feature.geometry.type === "MultiPolygon"
+    ? feature.geometry.coordinates
+    : [feature.geometry.coordinates];
+  let d = "";
+  for(const poly of polys){
+    for(const ring of poly){
+      ring.forEach((pt, i) => {
+        const p = projection(pt);
+        if(!p || !isFinite(p[0]) || !isFinite(p[1])) return;
+        const x = unwrapX(p[0], refX, pxPer360);
+        d += (i === 0 ? "M" : "L") + x.toFixed(2) + "," + p[1].toFixed(2);
+      });
+      d += "Z";
+    }
+  }
+  return d;
+}
+
 function zoomToRegion(region){
   if(region === "ALL"){ resetView(); return; }
   const regionCountries = poolFor(region);
   if(!regionCountries.length) return;
-  const pts = regionCountries
+  const rawPts = regionCountries
     .map(c => projection([c.lng, c.lat]))
     .filter(p => p && isFinite(p[0]) && isFinite(p[1]));
-  if(!pts.length) return;
+  if(!rawPts.length) return;
+
+  // Oceania is the region this matters for: Fiji/Kiribati/New Zealand sit
+  // just east of the antimeridian while Tonga/Samoa sit just west of it, so
+  // naively bounding all their raw x's spans almost the whole map. Unwrap
+  // every point relative to the median x — robust to a handful of such
+  // outliers without needing to know in advance which region is affected.
+  const sortedX = rawPts.map(p => p[0]).slice().sort((a,b) => a-b);
+  const medianX = sortedX[Math.floor(sortedX.length / 2)];
+  const pxPer360 = worldWidthPx();
+  const pts = rawPts.map(p => [unwrapX(p[0], medianX, pxPer360), p[1]]);
+
   function trimmedRange(vals){
     const s = vals.slice().sort((a,b)=>a-b);
     const trim = s.length > 8 ? 2 : (s.length > 4 ? 1 : 0);
@@ -656,17 +740,56 @@ function zoomToRegion(region){
 // gets the extra-zoom treatment automatically, no per-country special case.
 const MICRO_COUNTRY_AREA_KM2 = 3000;
 
+// Walks every ring point of a feature and returns its pixel bounds with
+// each x unwrapped (see unwrapX above) relative to refLng — used as a
+// fallback when a country's plain bounds are implausibly wide (see
+// focusOnCountry). Only invoked for the handful of MultiPolygon countries
+// pre-split at the antimeridian (Russia, the US, Antarctica, New Zealand,
+// Fiji, Kiribati — see buildMap() comment) or ones (Fiji, Kiribati) whose
+// real territory itself straddles the seam, so the per-point walk (slower
+// than the native pathGen.bounds()) only runs when it's actually needed.
+function seamAwareBounds(feature, refLng){
+  const pxPer360 = worldWidthPx();
+  const refX = projection([refLng, 0])[0];
+  let x0=Infinity, x1=-Infinity, y0=Infinity, y1=-Infinity;
+  const polys = feature.geometry.type === "MultiPolygon"
+    ? feature.geometry.coordinates
+    : [feature.geometry.coordinates];
+  for(const poly of polys) for(const ring of poly) for(const pt of ring){
+    const p = projection(pt);
+    if(!p || !isFinite(p[0]) || !isFinite(p[1])) continue;
+    const x = unwrapX(p[0], refX, pxPer360);
+    if(x < x0) x0 = x;
+    if(x > x1) x1 = x;
+    if(p[1] < y0) y0 = p[1];
+    if(p[1] > y1) y1 = p[1];
+  }
+  if(!isFinite(x0)) return null;
+  return [[x0,y0],[x1,y1]];
+}
+
 // Pans/zooms the map so the given country is clearly framed (biased toward
 // the upper part of the screen so it stays visible above the answer bar).
 function focusOnCountry(id){
   const feature = countryFeatureById.get(id);
   if(!feature) return;
+  const c = countriesById.get(id);
   let bounds;
   try{ bounds = pathGen.bounds(feature); }catch(e){ return; }
-  const [[x0,y0],[x1,y1]] = bounds;
+  let [[x0,y0],[x1,y1]] = bounds;
   if(![x0,y0,x1,y1].every(isFinite)) return;
 
-  const c = countriesById.get(id);
+  // An implausibly wide bbox (most of the map) on a MultiPolygon is the
+  // antimeridian-split signature described above — recompute it properly
+  // instead of zooming almost all the way out. The five countries drawn via
+  // seamAwarePathD() must use that same shared reference here, or the zoom
+  // target won't match where they're actually rendered.
+  if(feature.geometry.type === "MultiPolygon" && (OCEANIA_SEAM_IDS.has(id) || (c && (x1 - x0) > width * 0.9))){
+    const refLng = OCEANIA_SEAM_IDS.has(id) ? OCEANIA_SEAM_REF_LNG : c.lng;
+    const seam = seamAwareBounds(feature, refLng);
+    if(seam){ [[x0,y0],[x1,y1]] = seam; }
+  }
+
   const isMicro = c && typeof c.area === "number" && c.area <= MICRO_COUNTRY_AREA_KM2;
   // Non-micro countries keep the original floor (avoids over-zooming on a
   // near-zero bounding box caused by projection quirks); micro countries get
@@ -717,6 +840,17 @@ document.getElementById("revealNamesBtn").onclick = () => setNamesRevealed(!stat
 
 // ---------- Game flow ----------
 function poolFor(region){
+  if(Array.isArray(region)){
+    if(region.length === 1) return poolFor(region[0]);
+    const seen = new Set();
+    const combined = [];
+    region.forEach(r => {
+      poolFor(r).forEach(c => {
+        if(!seen.has(c.id)){ seen.add(c.id); combined.push(c); }
+      });
+    });
+    return combined;
+  }
   if(region === "ALL") return COUNTRIES.slice();
   if(region === "CentralAmerica") return COUNTRIES.filter(c => c.subregion === "Central America" || c.subregion === "Caribbean");
   return COUNTRIES.filter(c => c.region === region);
@@ -1050,7 +1184,7 @@ function completeCountry(c, {firstTry, revealed}={}){
       openAnswerFor(nextId, {highlight:false});
       return;
     }
-  } else if(state.gameType === "map" && !revealed){
+  } else if(state.gameType === "map"){
     const nextId = pickAutoNext(c);
     if(nextId){
       focusOnCountry(nextId);
@@ -1329,12 +1463,40 @@ document.querySelectorAll("#endGroup button").forEach(btn => {
   });
 });
 
+// Región de inicio: selección múltiple. "Mundo" es exclusivo (lo anula
+// todo lo demás); elegir cualquier región concreta apaga "Mundo". Si el
+// jugador desmarca la última región concreta, se vuelve a "Mundo" en vez
+// de dejar el selector vacío.
+document.querySelectorAll("#startRegionMulti button").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const group = document.querySelectorAll("#startRegionMulti button");
+    const allBtn = document.querySelector('#startRegionMulti button[data-region="ALL"]');
+    if(btn.dataset.region === "ALL"){
+      group.forEach(b => b.classList.toggle("active", b === btn));
+      return;
+    }
+    allBtn.classList.remove("active");
+    btn.classList.toggle("active");
+    const anyActive = Array.from(group).some(b => b.dataset.region !== "ALL" && b.classList.contains("active"));
+    if(!anyActive) allBtn.classList.add("active");
+  });
+});
+
+function getSelectedStartRegion(){
+  const regions = Array.from(document.querySelectorAll("#startRegionMulti button.active"))
+    .map(b => b.dataset.region)
+    .filter(r => r !== "ALL");
+  if(!regions.length) return "ALL";
+  regions.sort();
+  return regions.length === 1 ? regions[0] : regions;
+}
+
 document.getElementById("startBtn").onclick = () => {
-  const region = document.getElementById("startRegion").value;
+  const region = getSelectedStartRegion();
   const minutes = parseInt(document.getElementById("timedMinutes").value, 10) || 5;
   document.getElementById("welcome").style.display = "none";
   document.querySelectorAll("#continents button").forEach(b => {
-    b.classList.toggle("active", b.dataset.region === region);
+    b.classList.toggle("active", !Array.isArray(region) && b.dataset.region === region);
   });
   startGame({
     mode: welcomeGameType === "list" ? "country" : welcomeMode,
