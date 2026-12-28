@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F8F5EA">
+<meta name="apple-mobile-web-app-title" content="GeoCapitales">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/iconos/icono-180.png">
+<link rel="icon" href="assets/iconos/icono-192.png">
+<title>GeoCapitales</title>
+<link rel="stylesheet" href="src/estilo.css">
+</head>
+<body>
+<header id="cabecera" hidden>
+  <button class="enlace" id="salir" type="button">Inicio</button>
+  <dl class="marcador">
+    <div><dt id="mTipo"></dt><dd id="mHechos"></dd></div>
+    <div><dt>Tiempo</dt><dd id="mTiempo"></dd></div>
+    <div><dt>Racha</dt><dd id="mRacha"></dd></div>
+    <div><dt>Puntos</dt><dd id="mPuntos"></dd></div>
+  </dl>
+  <div class="barra"><i id="barra"></i></div>
+</header>
+
+<aside class="panel">
+
+  <form id="inicio" class="pantalla">
+    <h1>Geo<br>Capitales</h1>
+
+    <fieldset class="modos">
+      <legend class="oculto">Modo de juego</legend>
+      <label><input type="radio" name="modo" value="mapa" checked><span class="modo">Mapa</span><span>ubica y nombra</span></label>
+      <label><input type="radio" name="modo" value="banderas"><span class="modo">Banderas</span><span>reconoce</span></label>
+      <label><input type="radio" name="modo" value="lista"><span class="modo">Lista</span><span>escribe de memoria</span></label>
+    </fieldset>
+
+    <fieldset class="opciones" id="preguntar">
+      <legend>Preguntar</legend>
+      <label><input type="radio" name="pregunta" value="nombre" checked><span>Nombre</span></label>
+      <label><input type="radio" name="pregunta" value="capital"><span>Capital</span></label>
+      <label><input type="radio" name="pregunta" value="ambos"><span>Ambos</span></label>
+    </fieldset>
+
+    <fieldset class="opciones" id="regiones">
+      <legend>Región, también en el mapa</legend>
+    </fieldset>
+
+    <fieldset class="opciones">
+      <legend>Terminar</legend>
+      <label><input type="radio" name="limite" value="0" checked><span>Al completar</span></label>
+      <label><input type="radio" name="limite" value="3"><span>3 min</span></label>
+      <label><input type="radio" name="limite" value="5"><span>5</span></label>
+      <label><input type="radio" name="limite" value="10"><span>10</span></label>
+      <label><input type="radio" name="limite" value="15"><span>15</span></label>
+    </fieldset>
+
+    <div class="acciones">
+      <button class="boton" type="submit">Empezar</button>
+      <button class="boton claro" id="irAProgreso" type="button">Mi progreso</button>
+    </div>
+    <p class="pie" id="avance"></p>
+  </form>
+
+  <section id="resultado" class="pantalla" hidden>
+    <h2 id="rTitulo"></h2>
+    <p id="rResumen"></p>
+    <p id="rRecord"></p>
+    <h3 id="rRepasoTitulo">Para repasar</h3>
+    <ul id="rRepaso"></ul>
+    <div class="acciones columna">
+      <button class="boton" id="repasar" type="button"></button>
+      <button class="boton claro" id="otraVez" type="button">Jugar de nuevo</button>
+      <button class="enlace" id="alInicio" type="button">Volver al inicio</button>
+    </div>
+  </section>
+</aside>
+
+<main>
+  <svg id="mapa" role="img" aria-label="Mapa"></svg>
+  <div class="ayudas" id="ayudas" hidden>
+    <button type="button" data-ayuda="banderas" aria-pressed="false">Banderas</button>
+    <button type="button" data-ayuda="nombre" aria-pressed="false">Nombres</button>
+    <button type="button" data-ayuda="capital" aria-pressed="false">Capitales</button>
+    <button type="button" data-ayuda="lista" aria-pressed="false">Lista</button>
+  </div>
+  <div class="zoom">
+    <button type="button" id="acercar" aria-label="Acercar">+</button>
+    <button type="button" id="alejar" aria-label="Alejar">−</button>
+    <button type="button" id="encuadrar">Ver todo</button>
+    <button type="button" id="mares" aria-pressed="false">Mares</button>
+  </div>
+  <ul id="leyenda" aria-label="Colores por zona"></ul>
+  <ul id="consulta" hidden></ul>
+</main>
+
+<section id="franja" hidden>
+  <div id="elegir">
+    <h2 id="tituloElegir"></h2>
+    <button class="boton claro" id="azar" type="button">Empezar por cualquiera</button>
+  </div>
+
+  <form id="pregunta" autocomplete="off">
+    <img id="bandera" alt="Bandera" hidden>
+    <div class="escritura">
+      <div class="campo" id="campoNombre">
+        <label for="nombre" id="etiquetaNombre"></label>
+        <input id="nombre" type="text" enterkeyhint="done" autocorrect="off" autocapitalize="words" spellcheck="false">
+      </div>
+      <div class="campo" id="campoCapital">
+        <label for="capital" id="etiquetaCapital"></label>
+        <input id="capital" type="text" enterkeyhint="done" autocorrect="off" autocapitalize="words" spellcheck="false">
+      </div>
+      <div class="botones">
+        <button class="boton" type="submit">Comprobar</button>
+        <button class="boton claro" id="revelar" type="button">No lo sé</button>
+        <button class="boton claro" id="verBandera" type="button" aria-pressed="false">Bandera</button>
+      </div>
+    </div>
+  </form>
+
+  <form id="escribirLista" autocomplete="off">
+    <div class="escritura">
+      <div class="campo">
+        <label for="enLista" id="etiquetaLista"></label>
+        <input id="enLista" type="text" enterkeyhint="done" autocorrect="off" autocapitalize="words" spellcheck="false">
+      </div>
+      <div class="botones"><button class="boton claro" id="cerrarLista" type="button">Terminar</button></div>
+    </div>
+  </form>
+
+  <div id="respuesta" hidden>
+    <img id="respuestaBandera" alt="Bandera">
+    <div>
+      <h2 id="respuestaNombre"></h2>
+      <p id="respuestaCapital"></p>
+    </div>
+    <button class="boton" id="continuar" type="button">Continuar</button>
+  </div>
+
+  <p id="mensaje" role="status"></p>
+</section>
+
+<section id="progreso" hidden>
+  <button class="enlace" id="cerrarProgreso" type="button">Volver al inicio</button>
+  <h2>Mi progreso</h2>
+  <form id="filtros">
+    <fieldset class="opciones">
+      <legend>Lugares</legend>
+      <label><input type="radio" name="lugares" value="paises" checked><span>Países</span></label>
+      <label><input type="radio" name="lugares" value="colombia"><span>Colombia</span></label>
+    </fieldset>
+    <fieldset class="opciones">
+      <legend>Pregunta</legend>
+      <label><input type="radio" name="campo" value="" checked><span>Todas</span></label>
+      <label><input type="radio" name="campo" value="nombre"><span>Nombre</span></label>
+      <label><input type="radio" name="campo" value="capital"><span>Capital</span></label>
+      <label><input type="radio" name="campo" value="bandera"><span>Bandera</span></label>
+      <label><input type="radio" name="campo" value="lista"><span>Lista</span></label>
+    </fieldset>
+    <fieldset class="opciones">
+      <legend>Ordenar</legend>
+      <label><input type="radio" name="orden" value="fallas" checked><span>Más fallas</span></label>
+      <label><input type="radio" name="orden" value="lentos"><span>Más lentos</span></label>
+      <label><input type="radio" name="orden" value="az"><span>A-Z</span></label>
+    </fieldset>
+  </form>
+  <button class="boton" id="repasarFallas" type="button"></button>
+  <p id="sinDatos">Todavía no hay respuestas aquí. Juega una partida y vuelve.</p>
+  <table id="tabla">
+    <thead><tr><th scope="col">Lugar</th><th scope="col">Aciertos</th><th scope="col">Errores</th><th scope="col">No sé</th><th scope="col">Promedio</th><th scope="col">Mejor</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <div class="columnas">
+    <div><h3>Récords de tiempo</h3><ul id="records" class="filas"></ul></div>
+    <div><h3>Últimas partidas</h3><ul id="partidas" class="filas"></ul></div>
+  </div>
+  <h3>Copia de tu avance</h3>
+  <p>Cada equipo guarda lo suyo. Usa una copia para pasar tu avance del computador al celular.</p>
+  <div class="acciones">
+    <button class="boton claro" id="guardarCopia" type="button">Guardar copia</button>
+    <button class="boton claro" id="cargarCopia" type="button">Cargar copia</button>
+    <input type="file" id="archivoCopia" accept=".json,application/json" hidden>
+  </div>
+  <p id="avisoCopia" role="status"></p>
+</section>
+
+<script src="lib/d3.min.js"></script>
+<script src="src/datos-mapa.js"></script>
+<script src="src/datos.js"></script>
+<script src="src/banderas.js"></script>
+<script src="src/nombres.js"></script>
+<script src="src/registro.js"></script>
+<script src="src/juego.js"></script>
+<script src="src/zonas.js"></script>
+<script src="src/mares.js"></script>
+<script src="src/mapa.js"></script>
+<script src="src/pantallas.js"></script>
+<script src="src/progreso.js"></script>
+<script src="src/movil.js"></script>
+</body>
+</html>
