@@ -1,5 +1,5 @@
 // Al publicar cambios, sube el número de versión para que se actualice la copia sin internet.
-const CACHE = 'geocapitales-11-1';
+const CACHE = 'geocapitales-11-2';
 const ARCHIVOS = ['./', 'index.html', 'manifest.webmanifest', 'lib/d3.min.js', 'src/estilo.css',
   ...['datos-mapa', 'datos', 'banderas', 'nombres', 'registro', 'juego', 'zonas', 'mares', 'mapa', 'pantallas', 'progreso', 'movil'].map(n => `src/${n}.js`),
   ...[400, 500, 600].map(n => `assets/fuentes/jost-${n}.woff2`),

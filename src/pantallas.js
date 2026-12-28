@@ -135,6 +135,7 @@ const Pantallas = (() => {
     });
     $('mensaje').textContent = '';
     ver('juego');
+    abrirOpciones(false);
     Mapa.mostrar({
       regiones: juego.regiones, lugares: juego.lugares,
       clase: id => {
@@ -204,6 +205,10 @@ const Pantallas = (() => {
     $('campoCapital').hidden = !pideCapital;
     $('pregunta').classList.toggle('ancha', pideCapital);
     juego.campos.forEach(c => { const i = $(c); i.value = ''; i.readOnly = false; i.className = ''; });
+    // En el celular la etiqueta va dentro del campo para no quitarle espacio al mapa.
+    $('nombre').placeholder = $('etiquetaNombre').textContent;
+    $('capital').placeholder = 'Capital';
+    $('pregunta').classList.toggle('soloCapital', pideCapital && !pideNombre);
     pintarBandera();
     pintarMarcador();
     $(juego.campos[0]).focus({preventScroll: true});
@@ -312,6 +317,7 @@ const Pantallas = (() => {
   function abrirLista(){
     parte('escribirLista');
     $('etiquetaLista').textContent = `Escribe un ${sustantivo()}`;
+    $('enLista').placeholder = $('etiquetaLista').textContent;
     $('enLista').value = '';
     $('consulta').hidden = false;
     pintarLista();
@@ -390,6 +396,12 @@ const Pantallas = (() => {
     }
     aplicarAyudas();
   });
+  function abrirOpciones(si){
+    document.querySelector('main').classList.toggle('abierto', si);
+    $('opciones').setAttribute('aria-expanded', si);
+  }
+  $('opciones').addEventListener('click', () => abrirOpciones($('opciones').getAttribute('aria-expanded') !== 'true'));
+  $('mapa').addEventListener('pointerdown', () => abrirOpciones(false));
   $('acercar').addEventListener('click', () => Mapa.acercar(1.6));
   $('alejar').addEventListener('click', () => Mapa.acercar(.625));
   function pintarMares(){

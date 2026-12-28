@@ -78,6 +78,7 @@
 
 <main>
   <svg id="mapa" role="img" aria-label="Mapa"></svg>
+  <button type="button" id="opciones" aria-expanded="false">Opciones</button>
   <div class="ayudas" id="ayudas" hidden>
     <button type="button" data-ayuda="banderas" aria-pressed="false">Banderas</button>
     <button type="button" data-ayuda="nombre" aria-pressed="false">Nombres</button>
@@ -105,16 +106,16 @@
     <div class="escritura">
       <div class="campo" id="campoNombre">
         <label for="nombre" id="etiquetaNombre"></label>
-        <input id="nombre" type="text" enterkeyhint="done" autocorrect="off" autocapitalize="words" spellcheck="false">
+        <input id="nombre" type="text" placeholder=" " enterkeyhint="done" autocorrect="off" autocapitalize="words" spellcheck="false">
       </div>
       <div class="campo" id="campoCapital">
         <label for="capital" id="etiquetaCapital"></label>
-        <input id="capital" type="text" enterkeyhint="done" autocorrect="off" autocapitalize="words" spellcheck="false">
+        <input id="capital" type="text" placeholder=" " enterkeyhint="done" autocorrect="off" autocapitalize="words" spellcheck="false">
       </div>
       <div class="botones">
-        <button class="boton" type="submit">Comprobar</button>
-        <button class="boton claro" id="revelar" type="button">No lo sé</button>
-        <button class="boton claro" id="verBandera" type="button" aria-pressed="false">Bandera</button>
+        <button class="boton" id="comprobar" type="submit">Comprobar</button>
+        <button class="boton claro" id="revelar" type="button">No <span class="largo">lo </span>sé</button>
+        <button class="boton claro" id="verBandera" type="button" aria-pressed="false" aria-label="Bandera"><span class="largo">Bandera</span><svg class="corto" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 22V3h14l-3.5 5L19 13H5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg></button>
       </div>
     </div>
   </form>
@@ -123,7 +124,7 @@
     <div class="escritura">
       <div class="campo">
         <label for="enLista" id="etiquetaLista"></label>
-        <input id="enLista" type="text" enterkeyhint="done" autocorrect="off" autocapitalize="words" spellcheck="false">
+        <input id="enLista" type="text" placeholder=" " enterkeyhint="done" autocorrect="off" autocapitalize="words" spellcheck="false">
       </div>
       <div class="botones"><button class="boton claro" id="cerrarLista" type="button">Terminar</button></div>
     </div>

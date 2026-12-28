@@ -152,6 +152,10 @@ main{position:relative;background:var(--mar);min-width:0}
 [data-modo=lista] #consulta img{width:32px;height:24px;object-fit:contain}
 [data-modo=lista] .hallado{border-bottom-color:var(--c);border-bottom-width:3px}
 
+.campo input::placeholder{color:transparent}
+.corto,#opciones{display:none}
+#opciones{position:absolute;border:1.5px solid var(--tinta);background:var(--papel)}
+
 /* Mi progreso */
 #progreso{grid-area:1/1/-1/-1;overflow-y:auto;padding:28px max(32px,calc(50vw - 480px)) 48px;display:flex;flex-direction:column;gap:20px}
 #filtros{display:flex;flex-wrap:wrap;gap:14px 48px}
@@ -190,38 +194,56 @@ main{position:relative;background:var(--mar);min-width:0}
   #leyenda li{gap:5px}
   #leyenda li::before{width:11px;height:11px}
 
-  #cabecera{padding:calc(6px + env(safe-area-inset-top)) 14px 9px;gap:10px}
+  #cabecera{padding:calc(3px + env(safe-area-inset-top)) 12px 6px;gap:10px}
   .marcador{gap:12px;font-size:14px}
   .marcador div{gap:4px}
   .marcador dd{font-size:17px}
   .marcador div:nth-child(-n+2) dt{display:none}
-  .ayudas{top:10px;left:10px;right:auto}
-  .ayudas button,.zoom button{padding:7px 9px;font-size:15px;min-height:38px}
-  .jugando .zoom,[data-modo=banderas] .zoom{top:10px}
-  .jugando #leyenda{top:58px;max-width:calc(100% - 20px)}
-  .teclado #leyenda{display:none}
-  #franja{height:calc(158px + env(safe-area-inset-bottom));padding:0 12px calc(8px + env(safe-area-inset-bottom));gap:4px}
-  .teclado #franja{height:158px;padding-bottom:6px}
-  #elegir,#respuesta{gap:14px}
-  #elegir h2,#respuesta h2{font-size:21px}
-  #respuestaBandera{height:56px}
+  .ayudas button,.zoom button{padding:7px 11px;font-size:15px;min-height:40px}
+
+  /* Al jugar, los controles del mapa se recogen en un botón */
+  .jugando #opciones{display:block;top:8px;right:8px;z-index:3;padding:5px 11px;font-size:15px;min-height:36px}
+  #opciones[aria-expanded=true]{background:var(--tinta);color:var(--papel)}
+  .jugando main:not(.abierto) :is(.ayudas,.zoom,#leyenda){display:none}
+  .jugando .ayudas{top:52px;right:8px}
+  .jugando .zoom{top:100px;right:8px}
+  .jugando #leyenda{top:148px;left:auto;right:8px;max-width:calc(100% - 16px)}
+  [data-modo=banderas] main.abierto .zoom{top:52px}
+  [data-modo=banderas] #leyenda{top:100px}
+  [data-modo=lista] #opciones{display:none}
+  [data-modo=lista] main .ayudas{display:flex!important;top:8px}
+
+  /* Escritura en una línea: se comprueba con la tecla ✓ del teclado */
+  #franja{height:calc(80px + env(safe-area-inset-bottom));padding:0 8px calc(8px + env(safe-area-inset-bottom));gap:4px}
+  .teclado #franja{height:78px;padding-bottom:6px}
+  #mensaje{order:-1;height:20px;font-size:15px;line-height:20px;text-align:center}
+  #elegir,#respuesta{gap:12px}
+  #elegir h2,#respuesta h2{font-size:20px}
+  #elegir .boton{padding:8px 12px}
+  #respuestaCapital{font-size:17px;line-height:1.15}
+  #respuestaBandera{height:46px}
   #pregunta{position:relative}
-  .escritura{flex-wrap:wrap;gap:8px}
-  .campo{flex:1 1 40%}
+  .escritura{gap:6px}
+  .campo label,#comprobar{position:absolute;width:1px;height:1px;min-height:0;padding:0;overflow:hidden;clip-path:inset(50%)}
   .campo input{font-size:20px}
-  .botones{flex:1 0 100%;gap:8px}
-  .botones .boton{flex:1;padding:8px 6px}
-  [data-modo=mapa] #bandera{position:absolute;left:0;bottom:calc(100% + 6px);height:54px}
-  [data-modo=banderas] #franja{height:calc(290px + env(safe-area-inset-bottom))}
-  [data-modo=banderas].teclado #franja{height:270px}
-  [data-modo=banderas] #bandera{height:120px}
-  [data-modo=banderas].teclado #bandera{height:104px}
-  #escribirLista .botones{flex:0 0 auto}
-  #escribirLista .campo{flex:1 1 0}
-  #mensaje{font-size:15px;text-align:center}
-  #consulta{inset:0 0 164px;padding:60px 14px 14px;columns:1}
-  [data-modo=lista] #consulta{padding-bottom:calc(120px + env(safe-area-inset-bottom));grid-template-columns:1fr 1fr;gap:0 14px}
-  [data-modo=lista] #franja{height:calc(108px + env(safe-area-inset-bottom))}
+  .campo input::placeholder{color:#66716F;opacity:1}
+  .botones{gap:6px}
+  .botones .boton{padding:8px 11px;font-size:16px}
+  .largo{display:none}
+  .corto{display:block}
+  /* Con nombre y capital se pide uno a la vez */
+  .ancha #campoNombre:has(.bien),.ancha #campoNombre:not([hidden]):not(:has(.bien)) + #campoCapital{display:none}
+  [data-modo=mapa] #bandera{position:absolute;left:0;bottom:calc(100% + 28px);height:54px}
+  /* Si solo se pide la capital, el nombre del país queda sobre el campo */
+  .soloCapital #campoCapital label{width:auto;height:auto;clip-path:none;left:0;right:0;bottom:calc(100% + 26px);font-size:18px;font-weight:600;line-height:1.15;text-align:center}
+  [data-modo=mapa] .soloCapital #bandera{bottom:calc(100% + 72px)}
+  [data-modo=mapa] main:has(#consulta:not([hidden])) ~ #franja #bandera{display:none}
+  [data-modo=banderas] #franja{height:calc(232px + env(safe-area-inset-bottom))}
+  [data-modo=banderas].teclado #franja{height:calc(88px + clamp(80px,var(--alto)*.28,124px))}
+  [data-modo=banderas] #bandera{height:140px}
+  [data-modo=banderas].teclado #bandera{height:clamp(80px,var(--alto)*.28,124px)}
+  #consulta{inset:0 0 82px;padding:104px 14px 14px;columns:1}
+  [data-modo=lista] #consulta{padding:54px 14px calc(90px + env(safe-area-inset-bottom));scroll-padding:54px 0 90px;grid-template-columns:1fr 1fr;gap:0 14px}
   [data-modo=lista] #consulta li{font-size:15px;line-height:1.1}
 
   #progreso{padding:calc(18px + env(safe-area-inset-top)) 16px 40px;gap:16px}

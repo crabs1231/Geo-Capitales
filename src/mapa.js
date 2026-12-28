@@ -5,7 +5,8 @@ const Mapa = (() => {
     Americas: [-128, -54, -34, 60], CentralAmerica: [-93, 6, -58, 28], Europe: [-22, 35, 42, 69],
     Africa: [-19, -35, 52, 37], Asia: [28, -9, 146, 52], Oceania: [114, -46, 190, 14], Colombia: [-82, -4.4, -66.7, 13.6]
   };
-  const RADIO = matchMedia('(pointer: coarse)').matches ? 7 : 5;          // punto de los países diminutos, en px de pantalla
+  const DEDO = matchMedia('(pointer: coarse)').matches ? 22 : 0;   // alcance del dedo sobre un punto
+  const RADIO = 5;          // punto de los países diminutos, en px de pantalla
   const MINIMO = 9;         // por debajo de este tamaño se dibuja el punto
   const LETRA = 14, LETRA_MAR = 12;
 
@@ -33,7 +34,16 @@ const Mapa = (() => {
   svg.call(zoom).on('dblclick.zoom', null);
 
   // Alto que cubre la escritura durante el juego.
-  const tapado = () => document.getElementById('franja').offsetHeight * .75;
+  const tapado = () => document.getElementById('franja').offsetHeight * (ancho > 760 ? .75 : 1);
+
+  // En el celular basta con tocar cerca de un país diminuto.
+  svg.on('click', e => {
+    if(!DEDO || e.target !== svg.node()) return;
+    const [x, y] = d3.pointer(e, svg.node()), t = d3.zoomTransform(svg.node());
+    const lejos = v => Math.hypot(t.applyX(v.m.x) - x, t.applyY(v.m.y) - y);
+    const v = d3.least(gPuntos.selectAll('circle').data(), lejos);
+    if(v && lejos(v) <= DEDO) alPulsar(v.l.id);
+  });
 
   const partes = geo => geo.type === 'Polygon' ? [geo.coordinates] : geo.coordinates;
 
@@ -62,7 +72,7 @@ const Mapa = (() => {
   }
 
   function proyectar(){
-    const margen = 24, zona = [[margen, tapado() ? (ancho > 760 ? 72 : 110) : margen], [ancho - margen, alto - margen - tapado()]];
+    const margen = ancho > 760 ? 24 : 12, zona = [[margen, tapado() ? (ancho > 760 ? 72 : 40) : margen], [ancho - margen, alto - margen - tapado()]];
     const marco = vista.length === 1 && MARCOS[vista[0]];
     if(!marco){
       // Centrado en 11° E: el corte del mapa cae en el estrecho de Bering y no parte Oceanía.
